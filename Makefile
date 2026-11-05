@@ -7,6 +7,9 @@
 
 BUN_LOCAL  := $(CURDIR)/.bun-local/bin/bun
 BUN        := $(if $(wildcard $(BUN_LOCAL)),$(BUN_LOCAL),bun)
+# 패키지 스크립트 안의 `bun`(예: check:types 의 `bun check`)도 같은 bun 이어야 한다 — 전역 bun 1.3 에는 `check` 가 없어
+# `bun check` 가 "check" 스크립트로 풀리고, 그것이 다시 check:types 를 불러 끝없이 재귀했다.
+export PATH := $(if $(wildcard $(BUN_LOCAL)),$(dir $(BUN_LOCAL)):)$(PATH)
 BUN_MIN    := 1.4.4
 VERSION    := $(shell sed -n 's/^[[:space:]]*"version": "\([^"]*\)".*/\1/p' packages/coding-agent/package.json | head -1)
 ARCH       := darwin-arm64
