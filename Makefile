@@ -18,8 +18,11 @@ NATIVE_DST := packages/natives/native/pi_natives.$(ARCH).node
 DIST       := packages/coding-agent/dist/omp
 # 빌드가 다시 쓰는 추적 파일(번들 해시) — 바이너리에 이미 실렸으니 빌드 뒤 되돌려 출처의 dirty 를 빌드 전 상태로 둔다.
 GENERATED  := packages/coding-agent/src/export/html/viewer.generated.json
-# 따라가는 upstream 브랜치 — 우리 커밋은 `$(UPSTREAM_REF)..HEAD`(머지 커밋 제외)다.
-export UPSTREAM_REF ?= upstream/main
+# 따라가는 것은 upstream 의 최신 릴리스 태그다 — 우리 커밋은 `$(UPSTREAM_REF)..HEAD`(머지 커밋 제외)다. 브랜치 끝이 아니라 태그인 까닭:
+# 네이티브 애드온은 package.json 버전의 npm 프리빌트를 받는데, 태그 뒤 커밋의 TS 는 아직 출간되지 않은 네이티브를 부른다.
+# 실측: upstream/main(태그 + 501 커밋)을 머지한 빌드는 bash 도구가 거의 전부 `new RunTrace2` 로 죽었다(18.16.0 프리빌트에 RunTrace 없음).
+UPSTREAM_REMOTE ?= upstream
+export UPSTREAM_REF ?= $(shell git describe --tags --abbrev=0 $(UPSTREAM_REMOTE)/main 2>/dev/null)
 BRANCH     := $(shell git rev-parse --abbrev-ref HEAD)
 export PREFIX ?= $(HOME)/.local
 # 벤치 스모크가 쓰는 트리·모델 — 바깥 워크스페이스의 피험자 트리다.
@@ -85,21 +88,23 @@ install: verify ## 검증한 빌드를 $(PREFIX)/bin/$(APP_NAME) 로 설치(교�
 installed: ## 설치본의 버전과 출처
 	@fork/install.sh installed
 
-smoke: ## 설치본으로 피험자 트리에서 한 턴(oMLX 가 떠 있어야 한다) + 프로젝트 설정의 포크 키 로드 확인
+smoke: ## 설치본으로 피험자 트리에서 bash 도구를 부르는 한 턴(oMLX 가 떠 있어야 한다) + 프로젝트 설정의 포크 키 로드 확인
 	@test -x $(PREFIX)/bin/$(APP_NAME) || { echo "no $(APP_NAME) — make install"; exit 1; }
 	cd $(SANDBOX) && $(PREFIX)/bin/$(APP_NAME) --version && for k in $(FORK_KEYS); do printf '%s = ' $$k; $(PREFIX)/bin/$(APP_NAME) config get $$k; done && \
-	$(PREFIX)/bin/$(APP_NAME) -p "say ok" --model $(MODEL) --tools $(TOOLS) </dev/null
+	out=$$($(PREFIX)/bin/$(APP_NAME) -p "Run pwd with the bash tool and reply with only its output." --model $(MODEL) --tools $(TOOLS) </dev/null); \
+	echo "$$out"; echo "$$out" | grep -q "$(notdir $(SANDBOX))" || { echo "FAIL: bash 도구가 피험자 트리의 pwd 를 돌려주지 않았다"; exit 1; }
 
 status: fetch ## 우리 커밋과 아직 머지하지 않은 upstream 커밋 수
 	@echo "fork commits over $(UPSTREAM_REF):"; git log --oneline --no-merges $(UPSTREAM_REF)..HEAD
 	@echo "upstream commits not merged: $$(git rev-list --count HEAD..$(UPSTREAM_REF)) ($$(git describe --tags --abbrev=0 $(UPSTREAM_REF)))"
 
 fetch: ## upstream 가져오기
-	@git fetch -q $(word 1,$(subst /, ,$(UPSTREAM_REF))) --tags
+	@git fetch -q $(UPSTREAM_REMOTE) --tags
 
 merge: fetch ## upstream 을 머지한다(충돌은 해결 후 git commit → make deps install)
 	@test -z "$$(git status --porcelain)" || { echo "FAIL: 작업 트리가 깨끗하지 않다"; exit 1; }
-	git merge --no-edit $(UPSTREAM_REF) || { echo "충돌: 해결 후 git commit → make deps install (중단은 git merge --abort)"; exit 1; }
+	@ref=$$(git describe --tags --abbrev=0 $(UPSTREAM_REMOTE)/main) && echo "merge $$ref" && \
+	{ git merge --no-edit $$ref || { echo "충돌: 해결 후 git commit → make deps install (중단은 git merge --abort)"; exit 1; }; }
 	$(MAKE) deps build verify
 
 push: ## 현재 브랜치를 origin 에(추적 설정)

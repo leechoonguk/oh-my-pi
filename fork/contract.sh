@@ -8,7 +8,7 @@
 # usage: fork/contract.sh "<FORK_KEYS>" "<FORK_TESTS>" ["<FORK_DEFINES>"]
 set -uo pipefail
 defines=${3:-}; keys=" $1 $defines "; tests=$2; fail=0
-base=${UPSTREAM_REF:-upstream/main}
+base=${UPSTREAM_REF:-$(git describe --tags --abbrev=0 upstream/main)}
 err() { echo "FAIL: $*"; fail=1; }
 
 for c in $(git rev-list --reverse --no-merges "$base"..HEAD); do

@@ -11,7 +11,7 @@ PREFIX=${PREFIX:-$HOME/.local}
 APP=${APP_NAME:-ompx}
 ROOT=$PREFIX/share/$APP
 LINK=$PREFIX/bin/$APP
-UPSTREAM_REF=${UPSTREAM_REF:-upstream/main}
+UPSTREAM_REF=${UPSTREAM_REF:-$(git describe --tags --abbrev=0 upstream/main)}
 die() { echo "FAIL: $*" >&2; exit 1; }
 field() { sed -n "s/^$1=//p" "$2"; }
 # `--version` 배너는 `<앱 이름>/<버전>` 이다
