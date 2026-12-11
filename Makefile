@@ -70,7 +70,8 @@ build: natives ## 단일 바이너리 빌드 → $(DIST) + 출처 $(DIST).rev, �
 test: ## 포크가 더한 테스트만(전체 스위트가 아니라 패치의 경계)
 	$(BUN) test $(FORK_TESTS)
 
-typecheck: ## 패치가 닿은 패키지의 타입 검사
+typecheck: ## 패치가 닿은 패키지의 타입 검사(프롬프트 .md 의 타입 선언을 먼저 만든다 — 없으면 템플릿 인자가 전부 Record 로 떨어져 upstream 코드가 타입 오류다)
+	$(BUN) run gen:prompts >/dev/null
 	cd packages/coding-agent && $(BUN) run check:types
 	cd packages/agent && $(BUN) run check:types
 
