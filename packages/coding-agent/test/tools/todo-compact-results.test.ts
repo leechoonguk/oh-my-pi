@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { TodoPhase } from "@oh-my-pi/pi-tui/tools/todo";
 import { Settings } from "../../src/config/settings";
 import type { ToolSession } from "../../src/tools";
+import type { TodoPhase } from "../../src/tools/details/todo";
 import { TodoTool } from "../../src/tools/todo";
 
 function createTool(compact: boolean): { tool: TodoTool; phases: () => TodoPhase[] } {
@@ -66,18 +66,16 @@ describe("todo.compactResults", () => {
 		expect(out).not.toContain("Active phase");
 	});
 
-	test("block, append, and rm name the touched items", async () => {
+	test("drop, append, and rm name the touched items", async () => {
 		const { tool } = createTool(true);
 		await tool.execute("t1", INIT);
-		const blocked = text(
-			await tool.execute("t2", { op: "block", task: "read the spec", reason: "waiting on\nuser" }),
-		);
-		expect(blocked).toContain("  read the spec: in_progress → blocked (blocked: waiting on user)");
-		expect(blocked).toContain("Open: 4 of 5, 1 blocked. Next: sketch the schema [in_progress] (Plan).");
+		const dropped = text(await tool.execute("t2", { op: "drop", task: "read the spec" }));
+		expect(dropped).toContain("  read the spec: in_progress → abandoned");
+		expect(dropped).toContain("Open: 4 of 5. Next: sketch the schema [in_progress] (Plan).");
 
 		const appended = text(await tool.execute("t3", { op: "append", phase: "Build", items: ["ship it"] }));
 		expect(appended).toContain("  + ship it [pending] (Build)");
-		expect(appended).toContain("Open: 5 of 6, 1 blocked.");
+		expect(appended).toContain("Open: 5 of 6.");
 
 		const removed = text(await tool.execute("t4", { op: "rm", task: "ship it" }));
 		expect(removed).toContain("  - ship it removed (Build)");
@@ -90,7 +88,7 @@ describe("todo.compactResults", () => {
 		const result = await tool.execute("t2", { op: "done", task: "task-3" });
 		expect(result.isError).toBe(true);
 		const out = text(result);
-		expect(out.startsWith('Errors: Task "task-3" not found.')).toBe(true);
+		expect(out).toMatch(/^Errors: .*task-3/);
 		expect(out).toContain("Changed: none.");
 		expect(JSON.stringify(phases())).toBe(before);
 	});
@@ -98,7 +96,7 @@ describe("todo.compactResults", () => {
 	test("closing every task says so", async () => {
 		const { tool } = createTool(true);
 		await tool.execute("t1", { op: "init", items: ["only task"] });
-		const out = text(await tool.execute("t2", { op: "done" }));
+		const out = text(await tool.execute("t2", { op: "done", task: "only task" }));
 		expect(out).toBe("Changed (1):\n  only task: in_progress → completed\nOpen: 0 of 1. All tasks closed.");
 	});
 

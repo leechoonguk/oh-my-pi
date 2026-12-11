@@ -24,9 +24,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
+import { diffLines } from "@oh-my-pi/pi-natives";
 import { prompt, TempDir } from "@oh-my-pi/pi-utils";
 import { $ } from "bun";
-import { diffLines } from "diff";
 import { formatContent } from "./formatter";
 import {
 	commonPrefixLength,
@@ -46,7 +46,7 @@ import mutationTaskTemplate from "./prompts/mutation-task.md" with { type: "text
 import structuralTaskTemplate from "./prompts/structural-task.md" with { type: "text" };
 
 const SUPPORTED_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx"]);
-using DEFAULT_SOURCE_REPO_DIR = TempDir.createSync("@pi-mono-source");
+using DEFAULT_SOURCE_REPO_DIR = TempDir.createSync("pi-mono-source");
 const DEFAULT_OUTPUT = path.join(import.meta.dir, "../fixtures.tar.gz");
 /** Default when no `--typescript-dir` is passed: shallow-clone this repo and scan `packages/`. */
 const DEFAULT_SOURCE_REPO_URL = "https://github.com/badlogic/pi-mono.git";
