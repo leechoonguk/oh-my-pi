@@ -16,8 +16,6 @@ ARCH       := darwin-arm64
 NATIVE_PKG := @oh-my-pi/pi-natives-$(ARCH)
 NATIVE_DST := packages/natives/native/pi_natives.$(ARCH).node
 DIST       := packages/coding-agent/dist/omp
-# 빌드가 다시 쓰는 추적 파일(번들 해시) — 바이너리에 이미 실렸으니 빌드 뒤 되돌려 출처의 dirty 를 빌드 전 상태로 둔다.
-GENERATED  := packages/coding-agent/src/export/html/viewer.generated.json
 # 따라가는 것은 upstream 의 최신 릴리스 태그다 — 우리 커밋은 `$(UPSTREAM_REF)..HEAD`(머지 커밋 제외)다. 브랜치 끝이 아니라 태그인 까닭:
 # 네이티브 애드온은 package.json 버전의 npm 프리빌트를 받는데, 태그 뒤 커밋의 TS 는 아직 출간되지 않은 네이티브를 부른다.
 # 실측: upstream/main(태그 + 501 커밋)을 머지한 빌드는 bash 도구가 거의 전부 `new RunTrace2` 로 죽었다(18.16.0 프리빌트에 RunTrace 없음).
@@ -63,7 +61,6 @@ natives: ## 네이티브 애드온 — Rust 빌드 대신 같은 버전의 npm �
 build: natives ## 단일 바이너리 빌드 → $(DIST) + 출처 $(DIST).rev, 루트 dist/ 심링크(이 바이너리로 도는 프로세스가 있으면 거부)
 	@! pgrep -f "^($(CURDIR)/)?(dist/|$(dir $(DIST)))omp( |$$)" >/dev/null || { echo "FAIL: $(DIST) 로 도는 omp 가 있다 — 끝난 뒤 빌드(설치본은 사본이라 무관)"; exit 1; }
 	cd packages/coding-agent && PI_FORK_APP_NAME=$(APP_NAME) $(BUN) scripts/build-binary.ts
-	@git checkout -- $(GENERATED)
 	@fork/install.sh stamp $(DIST)
 	@mkdir -p dist && ln -sfn ../$(DIST) dist/omp && ln -sfn ../$(DIST).rev dist/omp.rev
 
